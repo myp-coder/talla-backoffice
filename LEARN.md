@@ -152,6 +152,23 @@ Switches on the staff screen: sell the last units, change a price, make card pay
 courier, switch the back office off. They exist so you can show a buyer what happens when real life
 goes wrong, which is what separates this from a toy chatbot.
 
+### 4.10 Two bugs that only showed up on the real host
+
+Both passed every test on the laptop, because the tests used SQLite and Railway uses Postgres.
+
+1. **"No module named 'psycopg'".** Railway gives an address that starts `postgres://`. The library
+   SQLAlchemy 2.1 turns that into the newer `psycopg` driver, but `requirements.txt` installs the older
+   `psycopg2`. Fix in `app/db.py`: rewrite the address to `postgresql+psycopg2://`, naming the driver
+   we actually install. Lesson: when a library guesses for you, say what you mean.
+2. **The app started and then hung forever.** On first start the back office counts the products, finds
+   none, and resets the sample data. The count left a "reading" lock open on the products table, and the
+   reset then tried to drop that same table on a second connection. Postgres made the drop wait for the
+   read to finish, and the read was waiting for the drop: a deadlock inside one program. SQLite has no
+   such locks, so tests never saw it. Fix in `shop.reset`: end the session's transaction
+   (`db.rollback()`, `db.close()`) before dropping tables.
+   Lesson: run the tests against the same database as production. They now do:
+   `DATABASE_URL=postgresql://... python -m pytest -q`.
+
 ---
 
 ## 5. Five changes to make by hand
