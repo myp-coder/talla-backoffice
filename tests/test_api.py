@@ -4,7 +4,8 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 
 DB = tempfile.NamedTemporaryFile(suffix=".db", delete=False).name
-os.environ.update(DATABASE_URL=f"sqlite:///{DB}", AGENT_KEY="test-agent-key", STAFF_PASSWORD="test-staff",
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{DB}")  # set TEST against Postgres by exporting DATABASE_URL
+os.environ.update(AGENT_KEY="test-agent-key", STAFF_PASSWORD="test-staff",
                   BACKGROUND="off", HTTPS_ONLY="0", STORE_ORIGIN="https://myp-coder.github.io")
 
 import pytest  # noqa: E402
