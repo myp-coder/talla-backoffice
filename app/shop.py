@@ -86,6 +86,9 @@ def name_of(v: Variant) -> str:
 def reset(db: Session, now: datetime | None = None) -> None:
     """Back to the sample data: 96 variants, 6 demo orders, no holds, no customers, switches off."""
     now = now or now_utc()
+    # End this session's open transaction first: on Postgres its read locks would make DROP TABLE wait forever.
+    db.rollback()
+    db.close()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     for v in json.loads((DATA / "catalog.json").read_text())["variants"]:
