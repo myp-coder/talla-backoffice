@@ -130,7 +130,11 @@ def stock_one(sku: str, who: str = Depends(caller), db=Depends(db_session)):
 
 
 @app.get("/api/stock")
-def stock_many(skus: str = "", product: str = "", who: str = Depends(caller), db=Depends(db_session)):
+def stock_many(skus: str = "", product: str = "", all: int = 0, who: str = Depends(caller), db=Depends(db_session)):
+    """Live stock for a list of SKUs, one product's shades, or (all=1) every variant for the store's pages."""
+    if all:
+        t = now()
+        return {"items": [{"sku": v.sku, "available": shop.available(db, v.sku, t)} for v in db.scalars(select(Variant)).all()]}
     wanted = [s.strip().upper() for s in skus.split(",") if s.strip()][:60]
     if product:
         wanted += [v.sku for v in db.scalars(select(Variant).where(Variant.product_id == product.upper())).all()]
