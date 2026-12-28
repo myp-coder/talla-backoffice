@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talla back office</title>
+<style>
+  :root{--wine:#6A0F28;--ink:#2a1a1f;--muted:#7a6a6f;--line:#ece3e0;--bg:#f7f2f0;--ok:#1f7a4d;--warn:#b26b00;--bad:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--wine);color:#fff;padding:.7rem 1.2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:2}
+  header b{font-size:1.05rem;letter-spacing:.02em}
+  header .tag{background:#fff2;padding:.15rem .55rem;border-radius:99px;font-size:.75rem}
+  header .sp{flex:1}
+  header form{margin:0}
+  header button{background:#fff2;color:#fff;border:0;border-radius:6px;padding:.35rem .7rem;cursor:pointer}
+  main{display:grid;grid-template-columns:minmax(300px,1fr) 2fr;gap:1rem;padding:1rem;max-width:1500px;margin:auto}
+  section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;min-width:0}
+  h2{margin:.1rem 0 .7rem;font-size:.95rem;display:flex;align-items:center;gap:.5rem}
+  h2 small{color:var(--muted);font-weight:400}
+  .col{display:grid;gap:1rem;align-content:start}
+  .feed{list-style:none;margin:0;padding:0;max-height:520px;overflow:auto}
+  .feed li{padding:.45rem 0;border-bottom:1px solid var(--line);display:flex;gap:.6rem}
+  .feed time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+  .feed .fault{color:var(--bad)} .feed .otp{color:var(--wine);font-weight:600} .feed .callback{color:var(--warn)}
+  .feed li.new{animation:flash 1.6s}
+  @keyframes flash{from{background:#fbe7ec}to{background:transparent}}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;color:var(--muted);font-weight:500;font-size:.78rem;padding:.3rem .4rem;border-bottom:1px solid var(--line)}
+  td{padding:.4rem;border-bottom:1px solid var(--line);vertical-align:top}
+  .scroll{max-height:420px;overflow:auto}
+  .pill{display:inline-block;padding:.05rem .5rem;border-radius:99px;font-size:.75rem;background:#eee}
+  .s-awaiting_payment,.s-placed,.s-cod,.s-paid{background:#fdf0d9;color:#7a4b00}
+  .s-packed,.s-out_for_delivery{background:#e3eefc;color:#1d4f91}
+  .s-delivered{background:#dff3e8;color:var(--ok)}
+  .s-cancelled,.s-payment_failed,.s-returned{background:#f6e0de;color:var(--bad)}
+  .delayed{background:#f6e0de;color:var(--bad)}
+  button.b{background:var(--wine);color:#fff;border:0;border-radius:6px;padding:.3rem .6rem;cursor:pointer;font-size:.8rem}
+  button.g{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:.3rem .6rem;cursor:pointer;font-size:.8rem}
+  button:disabled{opacity:.4;cursor:default}
+  .low{color:var(--warn);font-weight:600} .out{color:var(--bad);font-weight:600}
+  .ret{display:grid;grid-template-columns:96px 1fr;gap:.8rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+  .ret img{width:96px;height:96px;object-fit:cover;border-radius:8px;background:#eee}
+  .ret .noimg{width:96px;height:96px;border-radius:8px;background:#f1eaea;display:grid;place-items:center;color:var(--muted);font-size:.75rem}
+  .controls{display:grid;gap:.6rem}
+  .row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+  select,input{padding:.3rem .4rem;border:1px solid var(--line);border-radius:6px;font:inherit}
+  .muted{color:var(--muted)}
+  .sample{font-size:.75rem;color:var(--muted);text-align:center;padding:0 0 1rem}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <b>talla</b><span class="tag">Back office</span><span class="tag">Sample data</span>
+  <span class="sp"></span><span id="clock" class="muted" style="color:#fff">…</span>
+  <form method="post" action="/staff/logout"><button>Sign out</button></form>
+</header>
+<main>
+  <div class="col">
+    <section><h2>Live feed <small id="conn"></small></h2><ul class="feed" id="feed"></ul></section>
+    <section>
+      <h2>Demo controls</h2>
+      <div class="controls">
+        <div class="row"><button class="b" onclick="act('/staff/api/reset',{},'Reset everything to the sample data?')">Reset everything</button>
+          <span class="muted">Also runs every night at 03:00 Dubai.</span></div>
+        <div class="row">Back office for agent and website:
+          <button class="g" id="downBtn" onclick="toggleDown()">…</button></div>
+        <div class="row">Card and wallet payments come back
+          <select id="pay" onchange="act('/staff/api/fault',{kind:'payment',value:this.value})">
+            <option value="paid">paid</option><option value="declined">declined</option><option value="expired">expired</option></select></div>
+        <div class="row">Courier delay: <input id="delayId" placeholder="TL-900201" size="10">
+          <button class="g" onclick="act('/staff/api/fault',{kind:'delay',order_id:val('delayId'),days:1})">Delay 1 day</button></div>
+        <div class="row">Sell the last units of <input id="lastSku" placeholder="TL-201-W25" size="12">
+          <button class="g" onclick="act('/staff/api/fault',{kind:'last_unit',sku:val('lastSku')})">Sell out</button></div>
+        <div class="row">Change the price of <input id="priceSku" placeholder="TL-301-HENNA" size="12"> to AED
+          <input id="priceNew" size="5" placeholder="95"><button class="g" onclick="act('/staff/api/fault',{kind:'price',sku:val('priceSku'),price:+val('priceNew')})">Change</button></div>
+        <div class="muted" id="octwin"></div>
+      </div>
+    </section>
+    <section><h2>Callbacks</h2><div id="cbs" class="muted">None yet.</div></section>
+  </div>
+  <div class="col">
+    <section><h2>Orders <small>newest first</small></h2><div class="scroll"><table>
+      <thead><tr><th>Order</th><th>Status</th><th>Items</th><th>Total</th><th>Emirate</th><th>From</th><th>Arrives</th><th></th></tr></thead>
+      <tbody id="orders"></tbody></table></div></section>
+    <section><h2>Returns</h2><div id="returns" class="muted">None yet.</div></section>
+    <section><h2>Stock <small>low (5 or fewer) and sold out first</small></h2><div class="scroll"><table>
+      <thead><tr><th>SKU</th><th>Product</th><th>Price</th><th>Free to sell</th><th>On hand</th><th></th></tr></thead>
+      <tbody id="stock"></tbody></table></div></section>
+  </div>
+</main>
+<p class="sample">Talla is a fictional store. Every order, customer and payment here is sample data.</p>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const val = id => $(id).value.trim().toUpperCase();
+let lastFeed = '', downNow = false;
+
+async function act(url, body, confirmText) {
+  if (confirmText && !confirm(confirmText)) return;
+  const r = await fetch(url, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})});
+  if (!r.ok) { const j = await r.json().catch(() => ({})); alert('Not done: ' + (j.error || j.detail || r.status)); }
+  load();
+}
+function toggleDown() { act('/staff/api/fault', {kind: 'down', value: !downNow}); }
+
+async function load() {
+  let s;
+  try { const r = await fetch('/staff/api/state'); if (r.status === 401) return location.reload(); s = await r.json(); $('conn').textContent = ''; }
+  catch (e) { $('conn').textContent = 'reconnecting…'; return; }
+  $('clock').textContent = s.time_dubai + ' Dubai';
+  downNow = s.switches.down;
+  $('downBtn').textContent = downNow ? 'OFF (press to turn on)' : 'ON (press to switch off)';
+  $('downBtn').style.color = downNow ? 'var(--bad)' : 'var(--ok)';
+  $('pay').value = s.switches.payment_result;
+  $('octwin').textContent = s.octwin_connected ? `Events to octwin: ${s.outbox_waiting} waiting.` : 'Events to octwin: not connected yet.';
+
+  const top = s.feed[0] ? s.feed[0].at + s.feed[0].text : '';
+  $('feed').innerHTML = s.feed.map((f, i) => `<li class="${i === 0 && top !== lastFeed && lastFeed ? 'new' : ''}"><time>${esc(f.at)}</time><span class="${esc(f.kind)}">${esc(f.text)}</span></li>`).join('');
+  lastFeed = top;
+
+  $('orders').innerHTML = s.orders.map(o => `<tr>
+    <td><b>${esc(o.order_id)}</b><br><span class="muted">${esc(o.name)}</span></td>
+    <td><span class="pill s-${esc(o.status)}">${esc(o.status_words)}</span>${o.delayed ? ' <span class="pill delayed">delayed</span>' : ''}</td>
+    <td>${o.items.map(i => esc(i.qty + ' × ' + i.name)).join('<br>')}</td>
+    <td>AED ${esc(o.total)}</td><td>${esc(o.emirate_name)}</td><td>${esc(o.channel)}</td><td>${esc(o.eta || '')}</td>
+    <td style="white-space:nowrap">${o.next ? `<button class="b" onclick="act('/staff/api/orders/${esc(o.order_id)}/advance')">→ ${esc(o.next.replaceAll('_', ' '))}</button>` : ''}
+      ${o.can_change ? `<button class="g" onclick="act('/staff/api/orders/${esc(o.order_id)}/cancel',{},'Cancel ${esc(o.order_id)}?')">Cancel</button>` : ''}</td></tr>`).join('');
+
+  $('returns').innerHTML = s.returns.length ? s.returns.map(r => `<div class="ret">
+    ${r.photo_url ? `<a href="${esc(r.photo_url)}" target="_blank" rel="noopener"><img src="${esc(r.photo_url)}" alt="Customer photo"></a>` : '<div class="noimg">no photo</div>'}
+    <div><b>${esc(r.id)}</b> · ${esc(r.order_id)} · ${esc(r.sku)} · <span class="muted">${esc(r.at)}</span><br>
+      ${esc(r.reason.replace('_', ' '))} · refund <b>AED ${esc(r.refund)}</b> · <span class="pill">${esc(r.status.replace('_', ' '))}</span><br>
+      ${r.note ? `<span class="muted">“${esc(r.note)}”</span><br>` : ''}
+      ${r.status === 'waiting_staff' ? `<button class="b" onclick="act('/staff/api/returns/${esc(r.id)}/approve')">Approve</button> <button class="g" onclick="act('/staff/api/returns/${esc(r.id)}/refuse')">Refuse</button>` : ''}
+    </div></div>`).join('') : 'None yet.';
+
+  const stock = [...s.stock].sort((a, b) => (a.available > 5) - (b.available > 5) || a.available - b.available);
+  $('stock').innerHTML = stock.map(v => `<tr><td>${esc(v.sku)}</td><td>${esc(v.name)}</td><td>AED ${esc(v.price)}</td>
+    <td class="${v.available === 0 ? 'out' : v.available <= 5 ? 'low' : ''}">${v.available === 0 ? 'sold out' : esc(v.available)}</td><td>${esc(v.on_hand)}</td>
+    <td><button class="g" onclick="act('/staff/api/restock',{sku:'${esc(v.sku)}',qty:10})">+10</button></td></tr>`).join('');
+
+  $('cbs').innerHTML = s.callbacks.length ? s.callbacks.map(c => `<div>${esc(c.at)} · <b>${esc(c.name || 'Customer')}</b> ${esc(c.phone)}<br><span class="muted">${esc(c.reason)}</span></div>`).join('<hr style="border:0;border-top:1px solid var(--line)">') : 'None yet.';
+}
+load(); setInterval(load, 2000);
+</script>
+</body>
+</html>
