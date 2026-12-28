@@ -24,7 +24,10 @@ def aware(dt: datetime | None) -> datetime | None:
 
 def _url() -> str:
     url = os.environ.get("DATABASE_URL", "sqlite:///./talla.db")
-    return url.replace("postgres://", "postgresql://", 1)       # Railway's older style of address
+    url = url.replace("postgres://", "postgresql://", 1)        # Railway's older style of address
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg2://", 1)   # the driver in requirements.txt
+    return url
 
 
 engine = create_engine(_url(), connect_args={"check_same_thread": False} if _url().startswith("sqlite") else {},
