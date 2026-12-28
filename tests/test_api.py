@@ -62,6 +62,11 @@ def test_live_stock(client):
     assert r["in_stock"] is False and r["alternatives"][0]["sku"].startswith("TL-402-")
 
 
+def test_all_stock_for_store_pages(client):
+    items = client.get("/api/stock", params={"all": 1}, headers=SITE).json()["items"]
+    assert len(items) == 96 and {"sku": "TL-402-NAVY", "available": 0} in items
+
+
 def test_quote_money_comes_from_server_not_caller(client):
     q = quote(client, [{"sku": "TL-301-HENNA", "qty": 1, "price": 1}], "Abu Dhabi", total=1)
     assert q["total"] == 109.0                        # v1 test 24, whatever the caller claimed
