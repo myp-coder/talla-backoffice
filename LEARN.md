@@ -152,6 +152,18 @@ Switches on the staff screen: sell the last units, change a price, make card pay
 courier, switch the back office off. They exist so you can show a buyer what happens when real life
 goes wrong, which is what separates this from a toy chatbot.
 
+### 4.9b The owner's dashboard (`app/owner.py`, `app/owner.html`)
+
+At `/owner`, with the same sign-in as the staff screen. It shows:
+
+- Sales for today, the last 7 days or the last 30 days.
+- The share sold by the chat agent: the number that sells the product.
+- Sales per day, split by chat, website and staff.
+- Best sellers, returns, card declines, ratings, and stock that is sold out or low.
+
+It reads the same tables as everything else, so it can never disagree with the staff screen. A cancelled order, a
+failed payment or an unpaid card order is not counted as a sale.
+
 ### 4.10 Two bugs that only showed up on the real host
 
 Both passed every test on the laptop, because the tests used SQLite and Railway uses Postgres.
