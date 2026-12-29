@@ -245,3 +245,19 @@ def test_back_in_stock_alert_sent_once(client):
     from app.db import Outbox
     with SessionLocal() as db:
         assert [o.payload["type"] for o in db.query(Outbox).all()].count("back_in_stock") == 1
+
+
+def test_owner_dashboard_counts_chat_sales_and_needs_staff_sign_in(client):
+    assert client.get("/staff/api/owner").status_code in (401, 403)
+    before = staff(client).get("/staff/api/owner?days=1").json()
+    q = quote(client, [{"sku": "TL-104", "qty": 1}], "sharjah", payment="cod")
+    chat_order = order(client, q).json()
+    q2 = quote(client, [{"sku": "TL-104", "qty": 1}], payment="card")
+    failed = order(client, q2, key="k2").json()
+    client.post(f"/api/payments/{failed['order_id']}/simulate", json={"result": "declined"}, headers=AGENT)
+    d = client.get("/staff/api/owner?days=1").json()
+    assert d["by_channel"]["chat"]["orders"] == before["by_channel"]["chat"]["orders"] + 1   # the declined one is not a sale
+    assert d["sales"]["revenue"] == round(before["sales"]["revenue"] + chat_order["total"], 2)
+    assert d["payments"]["declined"] == before["payments"]["declined"] + 1
+    assert 0 <= d["sales"]["chat_share"] <= 100 and len(d["daily"]) == 1
+    assert client.get("/owner").status_code == 200
