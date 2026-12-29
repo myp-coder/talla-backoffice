@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talla owner dashboard</title>
+<style>
+  :root{--wine:#6A0F28;--ink:#2a1a1f;--muted:#7a6a6f;--line:#ece3e0;--bg:#f7f2f0;--ok:#1f7a4d;--warn:#b26b00;--bad:#b3261e;
+        --chat:#6A0F28;--web:#3d6fb4;--staff:#a59a9d}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--wine);color:#fff;padding:.7rem 1.2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:2}
+  header b{font-size:1.05rem;letter-spacing:.02em}
+  header .tag{background:#fff2;padding:.15rem .55rem;border-radius:99px;font-size:.75rem}
+  header a{color:#fff;opacity:.85;text-decoration:none;font-size:.85rem}
+  header .sp{flex:1}
+  header select{background:#fff2;color:#fff;border:0;border-radius:6px;padding:.3rem .5rem;font:inherit}
+  header select option{color:#000}
+  main{max-width:1200px;margin:auto;padding:1rem;display:grid;gap:1rem}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+  .tile,section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;min-width:0}
+  .tile .k{color:var(--muted);font-size:.8rem}
+  .tile .v{font-size:1.7rem;font-weight:650;font-variant-numeric:tabular-nums;margin-top:.15rem}
+  .tile .s{color:var(--muted);font-size:.8rem}
+  h2{margin:.1rem 0 .7rem;font-size:.95rem}
+  h2 small{color:var(--muted);font-weight:400}
+  .grid2{display:grid;grid-template-columns:2fr 1fr;gap:1rem}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;color:var(--muted);font-weight:500;font-size:.78rem;padding:.3rem .4rem;border-bottom:1px solid var(--line)}
+  td{padding:.4rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  td.n,th.n{text-align:right}
+  .dot{display:inline-block;width:.65rem;height:.65rem;border-radius:2px;margin-right:.4rem;vertical-align:-1px}
+  .legend{display:flex;gap:1rem;color:var(--muted);font-size:.8rem;margin-bottom:.4rem}
+  svg text{font:11px system-ui,sans-serif;fill:var(--muted)}
+  .muted{color:var(--muted)} .bad{color:var(--bad)} .warn{color:var(--warn)} .ok{color:var(--ok)}
+  ul.plain{margin:0;padding-left:1.1rem}
+  .sample{font-size:.75rem;color:var(--muted);text-align:center;padding:0 0 1rem}
+  @media (max-width:900px){.tiles{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <b>talla</b><span class="tag">Owner</span><span class="tag">Sample data</span>
+  <a href="/staff">Staff screen →</a>
+  <span class="sp"></span>
+  <select id="days" onchange="load()"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select>
+  <span id="asof" class="muted" style="color:#fff">…</span>
+</header>
+<main>
+  <div class="tiles">
+    <div class="tile"><div class="k">Sales</div><div class="v" id="t-rev">…</div><div class="s" id="t-rev-s"></div></div>
+    <div class="tile"><div class="k">Orders</div><div class="v" id="t-ord">…</div><div class="s" id="t-ord-s"></div></div>
+    <div class="tile"><div class="k">Sold by the chat agent</div><div class="v" id="t-chat">…</div><div class="s" id="t-chat-s"></div></div>
+    <div class="tile"><div class="k">Needs someone</div><div class="v" id="t-need">…</div><div class="s" id="t-need-s"></div></div>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>Sales per day <small>AED, VAT included</small></h2>
+      <div class="legend"><span><i class="dot" style="background:var(--chat)"></i>Chat agent</span>
+        <span><i class="dot" style="background:var(--web)"></i>Website</span>
+        <span><i class="dot" style="background:var(--staff)"></i>Staff</span></div>
+      <div id="chart"></div>
+    </section>
+    <section>
+      <h2>By channel</h2>
+      <table><thead><tr><th>Channel</th><th class="n">Orders</th><th class="n">AED</th><th class="n">Avg</th></tr></thead>
+        <tbody id="chan"></tbody></table>
+      <p class="muted" style="font-size:.8rem;margin:.6rem 0 0">Cancelled orders, failed payments and unpaid card orders are not counted as sales.</p>
+    </section>
+  </div>
+
+  <div class="grid3">
+    <section><h2>Best sellers</h2><table><thead><tr><th>Product</th><th class="n">Units</th></tr></thead><tbody id="top"></tbody></table></section>
+    <section><h2>Returns and ratings</h2><div id="rr"></div></section>
+    <section><h2>Stock to watch</h2><div id="stock"></div></section>
+  </div>
+</main>
+<p class="sample">Sample data only. It resets every night at 03:00 Dubai, so only today's demo activity and the sample orders appear.</p>
+<script>
+const $ = id => document.getElementById(id);
+const aed = n => { n = Number(n || 0); const f = Number.isInteger(n) ? 0 : 2; return 'AED ' + n.toLocaleString('en-AE', {minimumFractionDigits: f, maximumFractionDigits: f}); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NAMES = {chat: 'Chat agent', website: 'Website', staff: 'Staff'};
+
+async function load() {
+  const r = await fetch('/staff/api/owner?days=' + $('days').value, {credentials: 'same-origin'});
+  if (r.status === 401 || r.status === 403) { location.href = '/staff'; return; }
+  const d = await r.json();
+  $('asof').textContent = d.as_of;
+  $('t-rev').textContent = aed(d.sales.revenue);
+  $('t-rev-s').textContent = 'Average order ' + aed(d.sales.average);
+  $('t-ord').textContent = d.sales.orders;
+  $('t-ord-s').textContent = d.open_orders + ' open' + (d.delayed ? ', ' + d.delayed + ' delayed' : '');
+  $('t-chat').textContent = d.sales.chat_share + '%';
+  $('t-chat-s').textContent = d.by_channel.chat.orders + ' orders, ' + aed(d.by_channel.chat.revenue);
+  const need = d.returns.waiting_staff + d.callbacks + d.ratings.low;
+  $('t-need').textContent = need;
+  $('t-need-s').textContent = d.returns.waiting_staff + ' returns to decide, ' + d.callbacks + ' callbacks, ' + d.ratings.low + ' low ratings';
+
+  $('chan').innerHTML = ['chat', 'website', 'staff'].map(c => {
+    const x = d.by_channel[c];
+    return `<tr><td><i class="dot" style="background:var(--${c === 'website' ? 'web' : c})"></i>${NAMES[c]}</td>
+      <td class="n">${x.orders}</td><td class="n">${aed(x.revenue)}</td><td class="n">${x.orders ? aed(x.average) : '–'}</td></tr>`;
+  }).join('');
+
+  chart(d.daily);
+
+  $('top').innerHTML = d.top_products.length
+    ? d.top_products.map(p => `<tr><td>${esc(p.name)}</td><td class="n">${p.units}</td></tr>`).join('')
+    : '<tr><td class="muted" colspan="2">No sales in this period.</td></tr>';
+
+  const reasons = Object.entries(d.returns.reasons).map(([k, v]) => `${k.replace('_', ' ')} ${v}`).join(', ');
+  $('rr').innerHTML = `<table>
+    <tr><td>Returns</td><td class="n">${d.returns.count}</td></tr>
+    <tr><td>Waiting for staff</td><td class="n ${d.returns.waiting_staff ? 'warn' : ''}">${d.returns.waiting_staff}</td></tr>
+    <tr><td>Refunded</td><td class="n">${aed(d.returns.refunds)}</td></tr>
+    <tr><td>Card / wallet declined</td><td class="n">${d.payments.declined} of ${d.payments.tried}</td></tr>
+    <tr><td>Rating</td><td class="n">${d.ratings.average === null ? '–' : d.ratings.average + ' / 5 (' + d.ratings.count + ')'}</td></tr>
+  </table>${reasons ? `<p class="muted" style="font-size:.8rem;margin:.5rem 0 0">Reasons: ${esc(reasons)}</p>` : ''}`;
+
+  const so = d.stock.sold_out, lo = d.stock.low;
+  $('stock').innerHTML =
+    `<p style="margin:.1rem 0 .3rem"><b class="${so.length ? 'bad' : 'ok'}">${so.length} sold out</b></p>` +
+    (so.length ? `<ul class="plain">${so.slice(0, 8).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '') +
+    `<p style="margin:.7rem 0 .3rem"><b class="${lo.length ? 'warn' : 'ok'}">${lo.length} running low</b> <span class="muted">(5 or fewer)</span></p>` +
+    (lo.length ? `<ul class="plain">${lo.slice(0, 8).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` +
+      (lo.length > 8 ? `<p class="muted">and ${lo.length - 8} more</p>` : '') : '');
+}
+
+function chart(days) {
+  const W = 640, H = 220, L = 52, B = 26, T = 10, R = 8;
+  const totals = days.map(d => d.chat.revenue + d.website.revenue + d.staff.revenue);
+  const max = Math.max(100, ...totals);
+  const step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top);
+  const bw = (W - L - R) / days.length, gap = Math.min(14, bw * .3);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sales per day by channel">`;
+  for (let v = 0; v <= top; v += step) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#ece3e0"/>`;
+    s += `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString('en-AE')}</text>`;
+  }
+  days.forEach((d, i) => {
+    const x = L + i * bw + gap / 2, w = bw - gap;
+    let base = 0;
+    for (const [c, col] of [['chat', 'var(--chat)'], ['website', 'var(--web)'], ['staff', 'var(--staff)']]) {
+      const v = d[c].revenue;
+      if (v > 0) {
+        s += `<rect x="${x}" y="${y(base + v)}" width="${w}" height="${y(base) - y(base + v)}" fill="${col}">` +
+             `<title>${d.label}: ${NAMES[c]} ${aed(v)}, ${d[c].orders} orders</title></rect>`;
+        base += v;
+      }
+    }
+    if (days.length <= 14 || i % 3 === 0) s += `<text x="${x + w / 2}" y="${H - 8}" text-anchor="middle">${d.label}</text>`;
+  });
+  $('chart').innerHTML = s + '</svg>';
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+load(); setInterval(load, 10000);
+</script>
+</body>
+</html>

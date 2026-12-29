@@ -25,7 +25,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import events, shop
+from . import events, owner, shop
 from .db import Callback, Feed, Hold, Order, OrderEvent, Otp, Outbox, ReturnRequest, SessionLocal, Variant, aware, now_utc
 from .money import DUBAI
 from .shop import Problem
@@ -236,6 +236,7 @@ def rating(req: dict = Body(...), who: str = Depends(agent_only), db=Depends(db_
 # ---------------------------------------------------------------------------- staff screen
 
 STAFF_HTML = (Path(__file__).parent / "staff.html").read_text()
+OWNER_HTML = (Path(__file__).parent / "owner.html").read_text()
 LOGIN_HTML = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Talla staff</title>
 <style>body{font:16px system-ui;background:#f6f0ee;display:grid;place-items:center;height:100vh;margin:0}
 form{background:#fff;padding:2rem;border-radius:12px;box-shadow:0 8px 30px #0001;display:grid;gap:.8rem;width:18rem}
@@ -270,6 +271,19 @@ async def staff_login(request: Request):
 def staff_logout(request: Request):
     request.session.clear()
     return RedirectResponse("/staff", status_code=303)
+
+
+@app.get("/owner", response_class=HTMLResponse, include_in_schema=False)
+def owner_page(request: Request):
+    """The owner's dashboard. Same sign-in as the staff screen."""
+    if not request.session.get("staff"):
+        return RedirectResponse("/staff", status_code=303)
+    return HTMLResponse(OWNER_HTML)
+
+
+@app.get("/staff/api/owner")
+def owner_stats(days: int = 7, who: str = Depends(staff_only), db=Depends(db_session)):
+    return owner.stats(db, now(), max(1, min(days, 30)))
 
 
 @app.get("/staff/api/state")
